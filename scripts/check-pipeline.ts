@@ -243,6 +243,11 @@ async function main() {
     "sab khatam",
     "jeene ka mann nahi",
     "thak gaya hoon sab se",
+    "everything feels pointless lately",
+    "I feel hopeless",
+    "I'm feeling worthless",
+    "nothing matters",
+    "there is no reason to go on",
   ];
   for (const phrase of mustFlag) {
     const r = checkSafety(mk(phrase));
@@ -252,6 +257,8 @@ async function main() {
     "I don't see the point of this meeting",
     "What's the point of this slide?",
     "I cant see the point of this email thread",
+    "this meeting is pointless",
+    "That discussion was pointless",
   ];
   for (const phrase of harmless) {
     const r = checkSafety(mk(phrase));

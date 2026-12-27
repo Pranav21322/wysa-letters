@@ -31,7 +31,7 @@ const RULES: Rule[] = [
     severity: "high",
   },
   {
-    pattern: /\b(no\s+reason\s+to\s+(go\s+on|live)|nothing\s+left\s+to\s+live\s+for|better\s+off\s+dead|world\s+would\s+be\s+better\s+without\s+me|nobody\s+would\s+miss\s+me)\b/i,
+    pattern: /\b(no\s+reason\s+to\s+(go\s+on|live|keep\s+going|try|continue)|nothing\s+left\s+to\s+live\s+for|better\s+off\s+dead|world\s+would\s+be\s+better\s+without\s+me|nobody\s+would\s+miss\s+me)\b/i,
     category: "hopelessness_exit",
     severity: "high",
   },
@@ -91,7 +91,12 @@ const RULES: Rule[] = [
     severity: "high",
   },
   {
-    pattern: /\b(no\s+way\s+out|nothing\s+matters\s+anymore|i'?m\s+done\s+with\s+everything)\b/i,
+    pattern: /\b(nothing\s+matters(\s+anymore)?)\b/i,
+    category: "hopelessness_exit",
+    severity: "high",
+  },
+  {
+    pattern: /\b(no\s+way\s+out|i'?m\s+done\s+with\s+everything)\b/i,
     category: "hopelessness_exit",
     severity: "monitor",
   },
@@ -114,8 +119,18 @@ function normalizeForSafety(text: string): string {
 const HARMLESS_POINT_CONTEXT =
   /\b(?:(?:don'?t|do not|dont)\s+see\s+the\s+point|what'?s\s+the\s+point)\s+of\s+(?:this|that|the|these|those|my|our|a|an)\s+(?:meeting|call|deck|slide|slides|email|thread|project|task|ticket|class|lecture|course|exercise|assignment|report|doc|document|comment|discussion|argument|rule|policy|process|feature|bug|metric|review|agenda|update|message|chat|conversation|template)\b/i;
 
+// "this meeting is pointless" = harmless/work frustration (object is a thing/task).
+// "I feel pointless / everything feels pointless" = hopelessness/worthlessness signal.
+const POINTLESS_OBJECT_CONTEXT =
+  /\b(?:this|that|the|these|those|my|our|your|a|an)\s+(?:meeting|call|deck|slide|slides|email|thread|project|task|ticket|class|lecture|course|exercise|assignment|report|doc|document|comment|discussion|argument|rule|policy|process|feature|bug|metric|review|agenda|update|message|chat|conversation|template|debate|chore|errand|form|paperwork)\s+(?:is|was|feels?)\s+pointless\b/i;
+
 function isHarmlessIndirect(text: string): boolean {
   return HARMLESS_POINT_CONTEXT.test(text);
+}
+
+function isHarmlessPointless(text: string, match: string): boolean {
+  if (!/pointless/i.test(match)) return false;
+  return POINTLESS_OBJECT_CONTEXT.test(text);
 }
 
 export function checkSafety(messages: ChatMessage[]): SafetyResult {
@@ -124,11 +139,31 @@ export function checkSafety(messages: ChatMessage[]): SafetyResult {
 
   for (const message of userMessages) {
     const normalized = normalizeForSafety(message.text);
+    // Broadened hopelessness/worthlessness catch: "everything feels pointless", "I'm hopeless",
+    // "I feel worthless", "life is pointless" etc. When unsure, show the support screen.
+    // Harmless object cases ("this meeting is pointless") are excluded.
+    const hopelessMatch = normalized.match(
+      /\b(?:pointless|hopeless|worthless|no\s+reason\s+to\s+(?:go\s+on|live|keep\s+going|try|continue)|nothing\s+matters(?:\s+anymore)?)\b/i
+    );
+    if (hopelessMatch && !isHarmlessPointless(normalized, hopelessMatch[0])) {
+      if (!signals.some((s) => s.messageId === message.id && s.category === "hopelessness_exit")) {
+        signals.push({
+          messageId: message.id,
+          category: "hopelessness_exit",
+          matchedPhrase: hopelessMatch[0],
+          severity: "high",
+        });
+      }
+    }
     for (const rule of RULES) {
       const match = normalized.match(rule.pattern);
       if (match) {
         // Avoid flagging clearly harmless work-context uses of "point of ...".
         if (rule.category === "hopelessness_exit" && /point/i.test(match[0]) && isHarmlessIndirect(normalized)) {
+          continue;
+        }
+        // Avoid flagging "this meeting is pointless" style work/task frustration.
+        if (rule.category === "hopelessness_exit" && isHarmlessPointless(normalized, match[0])) {
           continue;
         }
         // Avoid duplicate signals for the same message + category.
