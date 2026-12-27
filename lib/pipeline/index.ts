@@ -36,7 +36,7 @@ function sampleResult(
   dateRange: string,
   sampleReason: string,
   safety: ReportTrace["safety"]
-): Pick<ReportTrace, "mode" | "sampleReason" | "extraction" | "letter" | "validator"> {
+): Pick<ReportTrace, "mode" | "sampleReason" | "sampleCurated" | "extraction" | "letter" | "validator"> {
   const curated = getCuratedSample(
     request.userId,
     request.period,
@@ -49,9 +49,11 @@ function sampleResult(
 
   let extraction: Extraction;
   let letter: Letter;
+  let sampleCurated = false;
   if (curated) {
     extraction = curated.extraction;
     letter = curated.letter;
+    sampleCurated = true;
   } else {
     extraction = extractOffline(request.messages, request.period, request.excludedTopics);
     letter = writeOffline(extraction, context);
@@ -68,9 +70,9 @@ function sampleResult(
     recheck.fallbackUsed = true;
     recheck.fallbackReason = "Sample fallback scrubbed after validator check";
     recheck.supportCheck = { method: "unavailable", results: [], note: SAMPLE_SUPPORT_NOTE };
-    return { mode: "sample", sampleReason, extraction, letter, validator: recheck };
+    return { mode: "sample", sampleReason, sampleCurated: false, extraction, letter, validator: recheck };
   }
-  return { mode: "sample", sampleReason, extraction, letter, validator: validation };
+  return { mode: "sample", sampleReason, sampleCurated, extraction, letter, validator: validation };
 }
 
 /**

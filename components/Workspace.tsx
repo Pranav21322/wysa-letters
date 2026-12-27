@@ -240,7 +240,9 @@ export function Workspace() {
   const bannerDetail = trace?.checkIn
     ? "The deterministic safety gate stopped the pipeline before any AI recap. No themes were extracted and no letter was written."
     : isSample
-      ? "These letters are pre-written samples, not live AI."
+      ? trace?.sampleCurated === false
+        ? "Chats were edited — this letter is rule-based (deterministic), not a pre-written sample and not live AI."
+        : "These letters are pre-written samples, not live AI."
       : "Every letter line passed mechanical checks plus a plain-language LLM support check.";
 
   return (

@@ -177,6 +177,8 @@ export interface ReportTrace {
   week?: number;
   mode: LlmMode;
   sampleReason?: string;
+  /** True when the letter came from the curated pre-written sample (no edits). */
+  sampleCurated?: boolean;
   provider?: "anthropic" | "openai";
   model?: string;
   safety: SafetyResult;

@@ -139,7 +139,7 @@ export function PhoneView(props: Props) {
                     {trace.checkIn.helplineNumber}
                   </a>
                   <p className="helpline-note">
-                    Free, confidential, 24/7. Call or WhatsApp. Counselors speak Hindi, English and
+                    Free, confidential, 24/7. Call only. Counselors speak Hindi, English and
                     regional languages.
                   </p>
                 </div>

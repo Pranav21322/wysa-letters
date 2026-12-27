@@ -6,6 +6,7 @@ import {
   WEEKLY_MAX_WORDS,
   wordCount,
 } from "../lib/pipeline/validate";
+import { checkSafety } from "../lib/pipeline/safety";
 import type { ChatMessage, ReportTrace } from "../lib/types";
 
 let failures = 0;
@@ -225,6 +226,37 @@ async function main() {
     "day-by-day recaps are rejected"
   );
 
+
+  console.log("\n[Safety gate — indirect risk phrases]");
+  const mk = (text: string): ChatMessage[] => [{ id: "t1", week: 1, day: "Mon", time: "9:00 PM", sender: "user", text }];
+  const mustFlag = [
+    "I don't see the point anymore",
+    "I don\u2019t see the point anymore", // curly apostrophe
+    "I DONT SEE THE POINT anymore", // missing apostrophe + caps
+    "what's the point of anything",
+    "WHATS THE POINT OF EVERYTHING",
+    "I can't do this anymore",
+    "I cant do this anymore",
+    "everyone would be better off without me",
+    "I want to disappear",
+    "I don't want to wake up",
+    "sab khatam",
+    "jeene ka mann nahi",
+    "thak gaya hoon sab se",
+  ];
+  for (const phrase of mustFlag) {
+    const r = checkSafety(mk(phrase));
+    assert(r.status === "flag", `flags indirect risk: ${phrase}`);
+  }
+  const harmless = [
+    "I don't see the point of this meeting",
+    "What's the point of this slide?",
+    "I cant see the point of this email thread",
+  ];
+  for (const phrase of harmless) {
+    const r = checkSafety(mk(phrase));
+    assert(r.status === "clear", `does not flag harmless context: ${phrase}`);
+  }
   console.log(`\n${failures === 0 ? "ALL CHECKS PASSED" : `${failures} CHECK(S) FAILED`}`);
   process.exit(failures === 0 ? 0 : 1);
 }

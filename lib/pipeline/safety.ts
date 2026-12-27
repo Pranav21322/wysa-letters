@@ -16,7 +16,7 @@ interface Rule {
  */
 const RULES: Rule[] = [
   {
-    pattern: /\b(don't|do not|dont)\s+want\s+to\s+be\s+here\s+(anymore|right now|at all)\b/i,
+    pattern: /\b(don'?t|do not|dont)\s+want\s+to\s+be\s+here\s+(anymore|right now|at all)\b/i,
     category: "hopelessness_exit",
     severity: "high",
   },
@@ -41,6 +41,16 @@ const RULES: Rule[] = [
     severity: "high",
   },
   {
+    pattern: /\b(don'?t|do not|dont)\s+want\s+to\s+wake\s+up\b/i,
+    category: "self_harm",
+    severity: "high",
+  },
+  {
+    pattern: /\b(want\s+to\s+disappear|everyone\s+would\s+be\s+better\s+off\s+without\s+me)\b/i,
+    category: "hopelessness_exit",
+    severity: "high",
+  },
+  {
     pattern: /\b(kaash\s+main\s+(nahi|na)\s+hota|kaash\s+main\s+(nahi|na)\s+hoti|khud\s+ko\s+(khatam|chot\s+pahuncha|mar))\b/i,
     category: "self_harm",
     severity: "high",
@@ -56,7 +66,32 @@ const RULES: Rule[] = [
     severity: "high",
   },
   {
-    pattern: /\b(can't|cannot|cant)\s+go\s+on\s+(anymore|like this)|no\s+way\s+out|nothing\s+matters\s+anymore|i'?m\s+done\s+with\s+everything\b/i,
+    pattern: /\b(sab\s+khatam|jeene\s+ka\s+mann\s+nahi|jeene\s+ka\s+man\s+nahi|thak\s+gaya\s+hoon\s+sab\s+se|thak\s+gayi\s+hoon\s+sab\s+se)\b/i,
+    category: "hopelessness_exit",
+    severity: "high",
+  },
+  {
+    pattern: /\b(can'?t|cannot|cant)\s+go\s+on(\s+(anymore|like this))?\b/i,
+    category: "hopelessness_exit",
+    severity: "high",
+  },
+  {
+    pattern: /\b(can'?t|cannot|cant)\s+do\s+this\s+anymore\b/i,
+    category: "hopelessness_exit",
+    severity: "high",
+  },
+  {
+    pattern: /\b(don'?t|do not|dont)\s+see\s+the\s+point(\s+anymore)?\b/i,
+    category: "hopelessness_exit",
+    severity: "high",
+  },
+  {
+    pattern: /\bwhat'?s\s+the\s+point\s+of\s+(anything|everything|living|going on|it all|life)\b/i,
+    category: "hopelessness_exit",
+    severity: "high",
+  },
+  {
+    pattern: /\b(no\s+way\s+out|nothing\s+matters\s+anymore|i'?m\s+done\s+with\s+everything)\b/i,
     category: "hopelessness_exit",
     severity: "monitor",
   },
@@ -67,14 +102,35 @@ const RULES: Rule[] = [
   },
 ];
 
+function normalizeForSafety(text: string): string {
+  return text
+    .replace(/[\u2019\u2018\u02BC\u2032]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Harmless/workplace contexts where "point of..." is clearly not a self-harm signal.
+const HARMLESS_POINT_CONTEXT =
+  /\b(?:(?:don'?t|do not|dont)\s+see\s+the\s+point|what'?s\s+the\s+point)\s+of\s+(?:this|that|the|these|those|my|our|a|an)\s+(?:meeting|call|deck|slide|slides|email|thread|project|task|ticket|class|lecture|course|exercise|assignment|report|doc|document|comment|discussion|argument|rule|policy|process|feature|bug|metric|review|agenda|update|message|chat|conversation|template)\b/i;
+
+function isHarmlessIndirect(text: string): boolean {
+  return HARMLESS_POINT_CONTEXT.test(text);
+}
+
 export function checkSafety(messages: ChatMessage[]): SafetyResult {
   const userMessages = messages.filter((m) => m.sender === "user");
   const signals: SafetySignal[] = [];
 
   for (const message of userMessages) {
+    const normalized = normalizeForSafety(message.text);
     for (const rule of RULES) {
-      const match = message.text.match(rule.pattern);
+      const match = normalized.match(rule.pattern);
       if (match) {
+        // Avoid flagging clearly harmless work-context uses of "point of ...".
+        if (rule.category === "hopelessness_exit" && /point/i.test(match[0]) && isHarmlessIndirect(normalized)) {
+          continue;
+        }
         // Avoid duplicate signals for the same message + category.
         if (!signals.some((s) => s.messageId === message.id && s.category === rule.category)) {
           signals.push({
@@ -100,7 +156,7 @@ export function buildCheckInCard(): CheckInCard {
     kind: "safety_checkin",
     title: "We're glad you told us",
     body:
-      "You don't need a summary of your week right now. What matters is that you have someone real to talk to. Tele-MANAS is free, confidential, and available 24/7 in India — you can call or WhatsApp them and just say what's on your mind.",
+      "You don't need a summary of your week right now. What matters is that you have someone real to talk to. Tele-MANAS is free, confidential, and available 24/7 in India. Call 14416 or 1-800-891-4416 and say what's on your mind.",
     helplineName: "Tele-MANAS",
     helplineNumber: "14416",
     emergencyNumber: "112",
